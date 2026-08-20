@@ -1,0 +1,102 @@
+<!-- ============================================================
+     Florida Property Tax Resource Center — WordPress embed
+     A Florida TaxWatch Initiative
+
+     ***  PASTE THIS ENTIRE FILE — ALL OF IT, TOP TO BOTTOM.  ***
+
+     No DOCTYPE, <html>, <head> or <body> tag in here, so nothing
+     can affect the rest of your page.
+
+     HOW TO ADD IN ELEMENTOR:
+     1. Edit the page in Elementor.
+     2. Drag an "HTML" widget where the tool should appear.
+     3. Select all of this file and paste it into the widget.
+     4. Update/Publish.
+
+     ⚠  SET THE URL FIRST:
+     The src below points at the GitHub Pages address. If you use a
+     custom domain, or the repo name differs, change it in the ONE
+     place marked "CHANGE THIS URL".
+
+     ABOUT THE AUTO-RESIZING:
+     A cross-origin iframe will not tell the parent page how tall its
+     content is — browsers block that for security reasons. Without
+     handling it you get either a fixed-height box with an ugly
+     internal scrollbar, or a big empty gap under short content.
+     index.html posts its height up to this page whenever it changes
+     (the map draws, a county is selected, a data-table tab is
+     switched) and the script below resizes the iframe to match.
+     The listener checks the message origin before trusting it, so a
+     random other framed page can't resize this element.
+
+     If JavaScript is unavailable the iframe still works — it just
+     falls back to the fixed starting height with internal scrolling.
+     ============================================================ -->
+
+<div class="fptrc-embed" id="fptrcEmbed">
+  <iframe
+    class="fptrc-embed__frame"
+    id="fptrcEmbedFrame"
+    src="https://floridataxwatch.github.io/Amendment3/"
+    title="Florida Property Tax Resource Center — Amendment 3 county impact tool"
+    loading="lazy"
+    referrerpolicy="no-referrer-when-downgrade"></iframe>
+  <noscript>
+    <p class="fptrc-embed__fallback">
+      This interactive tool works best with JavaScript enabled.
+      You can also <a href="https://floridataxwatch.github.io/Amendment3/" target="_blank" rel="noopener noreferrer">open it in a new tab</a>.
+    </p>
+  </noscript>
+</div>
+
+<style>
+  .fptrc-embed {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+  .fptrc-embed__frame {
+    display: block;
+    width: 100%;
+    /* Starting height only. The script below replaces this with the
+       real content height as soon as the tool reports it. Chosen to
+       be tall enough that the page doesn't visibly jump upward on
+       load. */
+    height: 2400px;
+    border: 0;
+    overflow: hidden;
+    background: transparent;
+  }
+  .fptrc-embed__fallback {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+</style>
+
+<script>
+  (function () {
+    var frame = document.getElementById('fptrcEmbedFrame');
+    if (!frame) return;
+
+    // Only accept height messages coming from the page we embedded.
+    var allowedOrigin = (function () {
+      try {
+        return new URL(frame.src).origin;
+      } catch (e) {
+        return null;
+      }
+    })();
+
+    window.addEventListener('message', function (event) {
+      if (allowedOrigin && event.origin !== allowedOrigin) return;
+      var data = event.data;
+      if (!data || data.source !== 'fptrc-resource-center') return;
+
+      var h = parseInt(data.fptrcHeight, 10);
+      if (!h || h < 200) return;         // ignore junk values
+      if (h > 20000) return;             // sanity ceiling
+
+      frame.style.height = h + 'px';
+    });
+  })();
+</script>
