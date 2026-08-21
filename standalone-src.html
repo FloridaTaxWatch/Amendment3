@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="omelette-owns-print" content="true">
+<meta name="ext-resource-dependency" content="data/fltax.json" data-resource-id="taxData" />
+<meta name="ext-resource-dependency" content="data/fl-counties-topo.json" data-resource-id="countyTopo" />
+<title>Florida Property Tax Resource Center — Florida TaxWatch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/d3@7.9.0/dist/d3.min.js" integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/topojson-client@3.1.0/dist/topojson-client.min.js" integrity="sha384-Ukv1p/xTma6P4/2bY5KzWBw+ydSpXmhCMtyciIQVDJ1RmOxtCYNMF1uXT9T63H67" crossorigin="anonymous"></script>
+<style>
+:root{
+  --red:#E51937; --red-dk:#B0122B; --ink:#14171a; --ink2:#464e56; --ink3:#6b747d;
+  --line:#dde1e5; --line2:#eceff1; --bg:#ffffff; --card:#fff; --navy:#111c33;
+  --r0:#fbe9e7; --r1:#f6c9c2; --r2:#ec9b95; --r3:#dd6b62; --r4:#c23c3a; --r5:#8c1420;
+  --shadow:0 1px 2px rgba(20,23,26,.06),0 8px 24px rgba(20,23,26,.06);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Public Sans",system-ui,sans-serif;font-size:15px;line-height:1.5;}
+h1,h2,h3,h4,.num{font-family:Archivo,"Public Sans",system-ui,sans-serif}
+h1,h2,h3,h4{margin:0;letter-spacing:-.01em;text-wrap:balance}
+p{margin:0}
+a{color:var(--red-dk);text-decoration:underline;text-underline-offset:2px}
+a:hover{color:var(--ink)}
+.wrap{max-width:1320px;margin:0 auto;padding:0 24px}
+.tnum{font-variant-numeric:tabular-nums}
+
+/* ---------- masthead ---------- */
+.masthead{background:#fff;border-bottom:1px solid var(--line)}
+.masthead .wrap{display:flex;align-items:center;gap:20px;padding-top:18px;padding-bottom:18px;flex-wrap:wrap}
+.masthead img{height:34px;width:auto;display:block}
+.mh-div{width:1px;height:34px;background:var(--line)}
+.masthead h1{font-size:20px;font-weight:700}
+.masthead .sub{font-size:13px;color:var(--ink3);margin-top:1px}
+
+/* ---------- hero ---------- */
+.hero{background:var(--navy);color:#fff;padding:40px 0 34px}
+.hero .grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:44px;align-items:start}
+.kicker{font:600 11.5px/1 Archivo,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#ff8496}
+.hero h2{font-size:clamp(28px,3.2vw,40px);line-height:1.06;margin:14px 0 0;font-weight:700}
+.hero .lede{color:#cfd4d9;font-size:16px;margin-top:14px;max-width:60ch}
+.hero .lede b{color:#fff;font-weight:600}
+.ballot{margin-top:20px;border-left:3px solid var(--red);padding:2px 0 2px 16px}
+.ballot .t{font:600 12px/1.3 Archivo,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#9aa3ac}
+.ballot .b{font-size:14.5px;color:#e8eaed;margin-top:6px}
+.provisions{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:9px}
+.provisions li{font-size:14px;color:#d7dbe0;padding-left:20px;position:relative}
+.provisions li:before{content:"";position:absolute;left:0;top:7px;width:8px;height:8px;background:var(--red);border-radius:2px}
+.statbox{background:#1a2745;border:1px solid #2c3b5e;border-radius:10px;padding:22px}
+.statbox .hd{font:600 12px/1 Archivo,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#9aa3ac}
+.big{font:700 44px/1 Archivo,sans-serif;margin-top:12px;letter-spacing:-.02em}
+.big small{font-size:20px;font-weight:600;color:#9aa3ac;letter-spacing:0}
+.statbox .cap{font-size:13px;color:#9aa3ac;margin-top:6px}
+.yearbars{margin-top:20px;display:grid;gap:7px}
+.yb{display:grid;grid-template-columns:66px 1fr 74px;align-items:center;gap:10px;font-size:12.5px;color:#c3c9cf}
+.yb .bar{height:14px;background:#2c3b5e;border-radius:2px;overflow:hidden}
+.yb .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--red),#ff5c73)}
+.yb .v{text-align:right;font-variant-numeric:tabular-nums;color:#fff;font-weight:600}
+.split{margin-top:20px;padding-top:18px;border-top:1px solid #2c3b5e;display:grid;gap:11px}
+.sp{display:grid;grid-template-columns:1fr auto;font-size:13px;color:#c3c9cf;gap:8px;align-items:baseline}
+.sp b{color:#fff;font-variant-numeric:tabular-nums}
+.srcline{font-size:11.5px;color:#7d868f;margin-top:16px}
+
+/* ---------- finder ---------- */
+.section{padding:44px 0}
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:18px}
+.sec-head h3{font-size:24px;font-weight:700}
+.sec-head p{color:var(--ink2);font-size:14px;margin-top:6px;max-width:70ch}
+.toolbar{display:grid;grid-template-columns:minmax(280px,1fr) minmax(240px,340px) auto;gap:12px;align-items:start;margin-bottom:16px}
+.field label{display:block;font:600 11.5px/1 Archivo,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--ink3);margin-bottom:6px}
+.field input,.field select{width:100%;font:400 15px/1.2 "Public Sans",sans-serif;color:var(--ink);
+  background:#fff;border:1px solid var(--line);border-radius:8px;padding:11px 13px;box-shadow:var(--shadow)}
+.field input:focus,.field select:focus{outline:2px solid var(--red);outline-offset:1px;border-color:var(--red)}
+.search-wrap{position:relative}
+.results{position:absolute;z-index:40;left:0;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);
+  border-radius:8px;box-shadow:0 12px 32px rgba(20,23,26,.16);max-height:340px;overflow:auto;display:none}
+.results.on{display:block}
+.results button{all:unset;display:flex;width:100%;box-sizing:border-box;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 13px;cursor:pointer;border-bottom:1px solid var(--line2);font-size:14px}
+.results button:last-child{border-bottom:0}
+.results button:hover,.results button.hi{background:#fdf1f2}
+.results .tag{font:600 10.5px/1 Archivo,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);
+  border:1px solid var(--line);border-radius:99px;padding:4px 8px;flex:none}
+.results .in{color:var(--ink3);font-size:12.5px}
+.hint{font-size:12.5px;color:var(--ink3);margin-top:7px}
+.finder{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);gap:20px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.card-hd{padding:16px 20px;border-bottom:1px solid var(--line2);display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.card-hd h4{font-size:15px;font-weight:600}
+.card-hd .m{font-size:12.5px;color:var(--ink3)}
+.map-body{padding:8px 12px 16px}
+svg.map{display:block;width:100%;height:auto}
+svg.map path.county{stroke:#fff;stroke-width:.7;cursor:pointer;transition:fill .18s}
+svg.map path.county:hover{stroke:var(--ink);stroke-width:1.6}
+svg.map path.county.sel{stroke:var(--ink);stroke-width:2.4}
+svg.map path.county:focus{outline:none;stroke:var(--ink);stroke-width:2.4}
+svg.map path.county.cmp{stroke:#0b6bcb;stroke-width:2.2}
+.legend{display:flex;align-items:center;gap:0;padding:4px 8px 0;flex-wrap:wrap}
+.legend .sw{flex:1 1 0;min-width:52px}
+.legend .sw i{display:block;height:12px;border-radius:2px}
+.legend .sw span{display:block;font-size:11px;color:var(--ink3);margin-top:5px;font-variant-numeric:tabular-nums}
+.legend .lbl{font:600 11px/1 Archivo,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin-right:10px}
+.tip{position:fixed;z-index:90;pointer-events:none;background:var(--ink);color:#fff;border-radius:8px;padding:9px 12px;
+  font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;transition:opacity .12s;max-width:260px}
+.tip.on{opacity:1}
+.tip b{font-family:Archivo,sans-serif;font-size:14px}
+.tip .v{font-variant-numeric:tabular-nums;color:#ffb3bf;font-weight:600}
+.tip .r{color:#b6bdc4;font-size:12px}
+
+/* profile */
+.prof-hd{padding:20px;border-bottom:1px solid var(--line2)}
+.prof-hd .top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.prof-hd h3{font-size:27px;font-weight:700;letter-spacing:-.02em}
+.prof-hd .fips{font-size:12.5px;color:var(--ink3);margin-top:3px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{all:unset;font:600 12.5px/1 Archivo,sans-serif;letter-spacing:.02em;cursor:pointer;border:1px solid var(--line);
+  border-radius:7px;padding:9px 12px;background:#fff;color:var(--ink)}
+.btn:hover{border-color:var(--ink);}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn.pri:hover{background:var(--red-dk);border-color:var(--red-dk)}
+.btn.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.prof-body{padding:4px 20px 20px}
+.block{padding:18px 0;border-bottom:1px solid var(--line2)}
+.block:last-child{border-bottom:0}
+.block > h4{font:600 12px/1 Archivo,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);margin-bottom:14px}
+.a3row{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:end;margin-bottom:14px}
+.a3big{font:700 34px/1 Archivo,sans-serif;letter-spacing:-.02em}
+.a3big small{font-size:15px;font-weight:600;color:var(--ink3)}
+.a3cap{font-size:13px;color:var(--ink2);max-width:34ch;text-align:right}
+.fy{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.fy div{border:1px solid var(--line);border-radius:8px;padding:9px 10px}
+.fy .y{font:600 11px/1 Archivo,sans-serif;color:var(--ink3);letter-spacing:.04em}
+.fy .v{font:700 16px/1.1 Archivo,sans-serif;margin-top:6px;font-variant-numeric:tabular-nums}
+.typegrid{display:grid;gap:8px;margin-top:16px}
+.tg{display:grid;grid-template-columns:1fr 120px 92px;gap:10px;align-items:center;font-size:13.5px}
+.tg .bar{height:10px;background:var(--line2);border-radius:2px;overflow:hidden}
+.tg .bar i{display:block;height:100%;background:var(--r4)}
+.tg .v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+details.ents{margin-top:16px;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+details.ents summary{cursor:pointer;padding:11px 14px;font:600 13px/1 Archivo,sans-serif;background:#f8f9fb;list-style:none}
+details.ents summary::-webkit-details-marker{display:none}
+details.ents summary:before{content:"▸ ";color:var(--red)}
+details.ents[open] summary:before{content:"▾ "}
+.entwrap{max-height:340px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:right;padding:7px 9px;border-bottom:1px solid var(--line2);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{position:sticky;top:0;background:#fff;font:600 11px/1.25 Archivo,sans-serif;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--ink3);z-index:2;white-space:normal;vertical-align:bottom}
+tbody tr:hover{background:#f8f9fb}
+td.num,th.num{font-variant-numeric:tabular-nums}
+tr.sub td{font-weight:700;background:#f8f9fb}
+tr.tot td{font-weight:700;border-top:2px solid var(--ink);background:#fff}
+tr.grp td{font:600 11px/1 Archivo,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--ink3);
+  background:#f2f4f7;padding-top:9px;padding-bottom:9px}
+.rankrow{display:grid;grid-template-columns:minmax(0,1fr) 96px 88px;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line2)}
+.rankrow:last-child{border-bottom:0}
+.rankrow .t{font-size:13.5px}
+.rankrow .t i{display:block;font-style:normal;color:var(--ink3);font-size:12px;margin-top:2px}
+.rankrow .v{text-align:right;font:700 15px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.rankrow .v em{display:block;font-style:normal;font:400 11.5px/1.3 "Public Sans",sans-serif;color:var(--ink3);margin-top:4px}
+.chip{display:inline-flex;align-items:center;gap:5px;justify-self:end;border-radius:99px;padding:5px 10px;
+  font:700 12px/1 Archivo,sans-serif;background:var(--r0);color:#7a1220;border:1px solid #f3d3cf;font-variant-numeric:tabular-nums}
+.chip.mid{background:#f2f4f7;color:var(--ink2);border-color:var(--line)}
+.chip.low{background:#eef4ee;color:#2f5c37;border-color:#d6e5d9}
+.cmp-tray{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--line2);background:#f8fbff}
+.cmp-tray .lbl{font:600 11.5px/1 Archivo,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#0b6bcb}
+.cmp-chip{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid #bcd8f5;border-radius:99px;padding:5px 6px 5px 11px;font-size:13px}
+.cmp-chip button{all:unset;cursor:pointer;width:18px;height:18px;border-radius:50%;background:#e8f1fb;color:#0b6bcb;text-align:center;line-height:18px;font-size:13px}
+.foot{font-size:11.5px;color:var(--ink3);margin-top:12px;line-height:1.45}
+
+/* ---------- data tables ---------- */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{all:unset;cursor:pointer;font:600 13px/1 Archivo,sans-serif;padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink2)}
+.tab:hover{border-color:var(--ink)}
+.tab.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.tablewrap{max-height:620px;overflow:auto;border-radius:10px}
+.tablewrap table{font-size:12.5px}
+.tablewrap thead th{background:#fff;cursor:pointer;user-select:none}
+.tablewrap thead th:hover{color:var(--ink)}
+.tablewrap thead th.asc:after{content:" ↑";color:var(--red)}
+.tablewrap thead th.desc:after{content:" ↓";color:var(--red)}
+.tablewrap tbody td:first-child,.tablewrap thead th:first-child{position:sticky;left:0;background:#fff;z-index:1;border-right:1px solid var(--line2)}
+.tablewrap thead th:first-child{z-index:3}
+.tablewrap tbody tr:hover td:first-child{background:#f8f9fb}
+.tablewrap tbody tr.state td{font-weight:700;background:#f2f4f7}
+.tablewrap tbody tr.state td:first-child{background:#f2f4f7}
+.cty-link{all:unset;cursor:pointer;color:var(--red-dk);text-decoration:underline;text-underline-offset:2px}
+.cty-link:hover{color:var(--ink)}
+.tbl-note{font-size:12px;color:var(--ink3);margin-top:10px;max-width:110ch}
+.filterbar{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.filterbar input{font:400 14px/1.2 "Public Sans",sans-serif;border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-width:260px}
+.count{font-size:12.5px;color:var(--ink3)}
+
+/* ---------- method ---------- */
+.method{background:#fff;border-top:1px solid var(--line)}
+.section#tables{background:#fff}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:28px}
+.mgrid h4{font-size:14px;font-weight:600;margin-bottom:8px}
+.mgrid p,.mgrid li{font-size:13px;color:var(--ink2)}
+.mgrid ul{margin:0;padding-left:18px;display:grid;gap:6px}
+.sitefoot{padding:22px 0;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink3);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.print-only{display:none}
+.loading{padding:60px 20px;text-align:center;color:var(--ink3);font-size:14px}
+
+@media (max-width:1080px){
+  .finder{grid-template-columns:1fr}
+  .hero .grid{grid-template-columns:1fr;gap:28px}
+  .toolbar{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .wrap{padding:0 16px}
+  .fy{grid-template-columns:repeat(2,1fr)}
+  .rankrow{grid-template-columns:1fr auto;gap:8px}
+  .rankrow .chip{grid-column:2;grid-row:1}
+  .a3cap{text-align:left;max-width:none}
+}
+@media print{
+  body{background:#fff}
+  .noprint{display:none!important}
+  .print-only{display:block}
+  .card{border:0;box-shadow:none}
+  .prof-body{padding:0}
+  .entwrap{max-height:none}
+  details.ents .entwrap{display:block}
+  .block{break-inside:avoid}
+  .print-mast{display:flex;align-items:center;gap:14px;border-bottom:2px solid var(--ink);padding-bottom:10px;margin-bottom:16px}
+  .print-mast img{height:26px}
+  .print-mast div{font:600 12px/1.3 Archivo,sans-serif}
+}
+</style>
+</head>
+<body>
+<template id="__bundler_thumbnail" data-bg-color="#111c33">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><rect width="240" height="240" fill="#111c33"/><rect x="72" y="72" width="96" height="96" rx="10" fill="#E51937"/><text x="120" y="136" font-family="Archivo,sans-serif" font-size="42" font-weight="700" fill="#fff" text-anchor="middle">FL</text></svg>
+</template>
+
+<header class="masthead noprint">
+  <div class="wrap">
+    <img src="assets/ftw-logo-wide.png" alt="Florida TaxWatch">
+    <div class="mh-div"></div>
+    <div>
+      <h1>Florida Property Tax Resource Center</h1>
+      <div class="sub">Amendment 3 projections, millage rates, and levies for all 67 counties</div>
+    </div>
+  </div>
+</header>
+
+<section class="hero noprint">
+  <div class="wrap grid">
+    <div>
+      <div class="kicker">On the November 2026 ballot</div>
+      <h2>Amendment 3 would cut local property tax collections by an estimated <span style="color:#ff5c73">$45.8 billion</span> over five years.</h2>
+      <p class="lede">Amendment 3 raises the homestead exemption for every levy except school taxes. The Legislature&rsquo;s Revenue Estimating Conference projects what that means for the counties, cities, and special districts that property taxes pay for &mdash; <b>$4.9 billion in the first year, rising to $11.8 billion by FY 2031-32</b>. Find your county below to see what it would mean where you live.</p>
+      <div class="ballot">
+        <div class="t">Ballot title</div>
+        <div class="b">&ldquo;Increased Homestead Exemption; Lower Cap on Increases in Non-Homestead Property Assessments&rdquo; (HJR 1-F; ballot language revised August 14, 2026). Passage requires 60% voter approval.</div>
+      </div>
+      <ul class="provisions">
+        <li>Raises the homestead exemption on all <b>non-school</b> levies to $150,000 in 2027 and $250,000 in 2028, adjusted for inflation thereafter. The $25,000 school exemption is unchanged.</li>
+        <li>Lowers the annual assessment cap on non-homestead property &mdash; second homes, rentals, and commercial real estate &mdash; from 10% to 5%.</li>
+        <li>Directs the Legislature to set a uniform procedure for counties and cities to raise the exemption further, up to full assessed value; special districts may do so by referendum.</li>
+        <li>People who are not Florida residents on December 31, 2026 receive the existing exemption first, with the larger exemption beginning in their fifth year of homestead.</li>
+      </ul>
+    </div>
+    <div class="statbox">
+      <div class="hd">Statewide impact, all local governments</div>
+      <div class="big" id="hero-total">&mdash;</div>
+      <div class="cap">Five-year total reduction in local property tax collections, FY 2027-28 through FY 2031-32.</div>
+      <div class="yearbars" id="hero-years"></div>
+      <div class="split" id="hero-split"></div>
+      <div class="srcline">Source: Florida TaxWatch, using Office of Economic and Demographic Research, Revenue Estimating Conference, July 2026.</div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="finder">
+  <div class="wrap">
+    <div class="sec-head noprint">
+      <div>
+        <h3>Find your county</h3>
+        <p>Search by county, city, or ZIP code &mdash; or click the map. Every figure Florida TaxWatch has for that county appears on the right, including the Amendment 3 estimate for each of its local governments.</p>
+      </div>
+    </div>
+
+    <div class="toolbar noprint">
+      <div class="field search-wrap">
+        <label for="q">County, city, or ZIP code</label>
+        <input id="q" type="text" autocomplete="off" spellcheck="false" placeholder="Try &ldquo;Sarasota&rdquo;, &ldquo;Winter Haven&rdquo;, or &ldquo;33701&rdquo;">
+        <div class="results" id="results" role="listbox"></div>
+        <div class="hint" id="hint">67 counties &middot; 760 cities and towns &middot; 972 ZIP codes</div>
+      </div>
+      <div class="field">
+        <label for="metric">Color the map by</label>
+        <select id="metric"></select>
+      </div>
+      <div class="field">
+        <label>&nbsp;</label>
+        <button class="btn" id="btn-statewide">Statewide totals</button>
+      </div>
+    </div>
+
+    <div class="finder">
+      <div class="card noprint" id="map-card">
+        <div class="card-hd">
+          <h4 id="map-title">Florida counties</h4>
+          <div class="m" id="map-sub"></div>
+        </div>
+        <div class="map-body">
+          <div id="map-holder"><div class="loading">Loading county boundaries&hellip;</div></div>
+          <div class="legend" id="legend"></div>
+        </div>
+      </div>
+
+      <div class="card" id="profile-card">
+        <div class="print-only print-mast">
+          <img src="assets/ftw-logo-wide.png" alt="Florida TaxWatch">
+          <div>Florida Property Tax Resource Center<br>floridataxwatch.org</div>
+        </div>
+        <div id="profile"><div class="loading">Loading data&hellip;</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section noprint" id="tables" style="padding-top:8px">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <h3>Full data tables</h3>
+        <p>Every figure in the resource center, exactly as reported. Click any column heading to sort; click a county name to open its profile above.</p>
+      </div>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="filterbar" id="filterbar" style="display:none">
+      <input id="tfilter" type="text" placeholder="Filter rows&hellip;" autocomplete="off">
+      <span class="count" id="tcount"></span>
+    </div>
+    <div class="card"><div class="tablewrap" id="tablewrap"></div></div>
+    <p class="tbl-note" id="tblnote"></p>
+  </div>
+</section>
+
+
+
+<div class="tip" id="tip"></div>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const RAMP=['#fbe9e7','#f6c9c2','#ec9b95','#dd6b62','#c23c3a','#8c1420'];
+
+/* ---------- formatting ---------- */
+const nf=(v,d=0)=>v==null?'—':v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmt={
+  dollars:v=>v==null?'—':'$'+nf(v,0),
+  dollars2:v=>v==null?'—':'$'+nf(v,2),
+  millionsM:v=>v==null?'—':'$'+nf(v,1)+'M',
+  millionsB:v=>v==null?'—':'$'+nf(v/1000,2)+'B',
+  mills:v=>v==null?'—':nf(v,4),
+  pct1:v=>v==null?'—':nf(v*100,1)+'%',
+  pct2:v=>v==null?'—':nf(v,2)+'%',
+  plain:v=>v==null?'—':nf(v,4)
+};
+const cash=v=>{ if(v==null) return '—'; const a=Math.abs(v);
+  if(a>=1e9) return '$'+nf(v/1e9,2)+'B'; if(a>=1e6) return '$'+nf(v/1e6,1)+'M'; if(a>=1e3) return '$'+nf(v/1e3,0)+'K'; return '$'+nf(v,0); };
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+
+/* ---------- metric catalogue (drives map + rankings) ---------- */
+const METRICS=[
+  {k:'a3t',   label:'Amendment 3 — 5-year impact',            short:'A3 5-year impact',        get:c=>c.a3&&c.a3[5],  f:'millionsM', note:'a3',      hi:'Largest projected loss'},
+  {k:'a31',   label:'Amendment 3 — FY 2027-28 impact',        short:'A3 first-year impact',    get:c=>c.a3&&c.a3[0],  f:'millionsM', note:'a3',      hi:'Largest projected loss'},
+  {k:'millage',label:'Average total millage rate, 2025',      short:'Total millage rate',      get:c=>c.m.millage[0], f:'mills',     note:'millage', hi:'Highest rate'},
+  {k:'pcTotal',label:'Per capita total property tax levies',  short:'Per capita, all levies',  get:c=>c.m.pcTotal[0], f:'dollars2',  note:'pcTotal', hi:'Highest per capita'},
+  {k:'pcCounty',label:'Per capita county government levies',  short:'Per capita, county gov.', get:c=>c.m.pcCounty[0],f:'dollars2',  note:'pcCounty',hi:'Highest per capita'},
+  {k:'pcMuni', label:'Per capita municipal government levies',short:'Per capita, municipal',   get:c=>c.m.pcMuni[0],  f:'dollars2',  note:'pcMuni',  hi:'Highest per capita'},
+  {k:'pcSchool',label:'Per capita school district levies',    short:'Per capita, schools',     get:c=>c.m.pcSchool[0],f:'dollars2',  note:'pcSchool',hi:'Highest per capita'},
+  {k:'pcISD',  label:'Per capita independent special district levies',short:'Per capita, ind. districts',get:c=>c.m.pcISD[0],f:'dollars2',note:'pcISD',hi:'Highest per capita'},
+  {k:'growth', label:'Growth in property taxes above inflation and population, 2015–2025',short:'10-year real growth',get:c=>c.m.growth[0],f:'pct1',note:'growth',hi:'Fastest growth'},
+  {k:'levT',   label:'Total property taxes levied, 2025',     short:'Total levied, 2025',      get:c=>c.lev&&c.lev[13],f:'dollars',  note:'lev',     hi:'Largest levy'},
+  {k:'levP',   label:'Change in levies, 2025 over 2024',      short:'Change vs. 2024',         get:c=>c.lev&&c.lev[14],f:'pct2',     note:'lev',     hi:'Largest increase'}
+];
+const M=Object.fromEntries(METRICS.map(m=>[m.k,m]));
+const STATEWIDE_METRIC={a3t:d=>d.statewide.a3[5],a31:d=>d.statewide.a3[0],millage:d=>d.statewide.m.millage,
+  pcTotal:d=>d.statewide.m.pcTotal,pcCounty:d=>d.statewide.m.pcCounty,pcMuni:d=>d.statewide.m.pcMuni,
+  pcSchool:d=>d.statewide.m.pcSchool,pcISD:d=>d.statewide.m.pcISD,growth:d=>d.statewide.m.growth,
+  levT:d=>d.statewide.lev[13],levP:d=>d.statewide.lev[14]};
+
+const swFmt=k=>{ const v=STATEWIDE_METRIC[k](D); return (k==='a3t'||k==='a31')?fmt.millionsB(v):fmt[M[k].f](v); };
+let D=null, TOPO=null, byName={}, RANK={}, state={metric:'a3t',county:null,compare:[],tab:'a3'};
+
+/* ---------- boot ---------- */
+Promise.all([
+  fetch((window.__resources&&window.__resources.taxData)||'data/fltax.json').then(r=>r.json()),
+  fetch((window.__resources&&window.__resources.countyTopo)||'data/fl-counties-topo.json').then(r=>r.json())
+]).then(([data,topo])=>{
+  D=data; TOPO=topo;
+  D.counties.forEach(c=>byName[c.n]=c);
+  METRICS.forEach(m=>{
+    const vals=D.counties.map(c=>[c.n,m.get(c)]).filter(([,v])=>typeof v==='number').sort((a,b)=>b[1]-a[1]);
+    RANK[m.k]=Object.fromEntries(vals.map(([n],i)=>[n,i+1]));
+  });
+  buildHero(); buildMetricSelect(); buildSearch(); buildMap(); buildTabs();
+  $('#hint').textContent=`67 counties · ${Object.keys(D.cities).length} cities and towns · ${Object.keys(D.zips).length} ZIP codes`;
+  const fromUrl=readUrl();
+  select(fromUrl.county||null,true);
+  if(fromUrl.metric&&M[fromUrl.metric]){ state.metric=fromUrl.metric; $('#metric').value=fromUrl.metric; paintMap(); }
+}).catch(e=>{ $('#profile').innerHTML='<div class="loading">Could not load the data files.<br><small>'+e+'</small></div>'; });
+
+/* ---------- hero ---------- */
+function buildHero(){
+  const a3=D.statewide.a3, t=a3[5];
+  $('#hero-total').innerHTML='$'+nf(t/1000,1)+'<small> billion</small>';
+  const max=Math.max(...a3.slice(0,5));
+  $('#hero-years').innerHTML=D.meta.a3Cols.slice(0,5).map((lbl,i)=>
+    `<div class="yb"><span>${lbl.replace('FY ','')}</span><span class="bar"><i style="width:${(a3[i]/max*100).toFixed(1)}%"></i></span><span class="v">$${nf(a3[i]/1000,2)}B</span></div>`).join('');
+  const bt=D.statewide.byType.filter(r=>r[0]!=='Total');
+  const tot=D.statewide.byType.find(r=>r[0]==='Total');
+  $('#hero-split').innerHTML=bt.map(r=>
+    `<div class="sp"><span>${r[0]}</span><b>$${nf(r[6]/1e9,2)}B <span style="color:#7d868f;font-weight:400">(${nf(r[6]/tot[6]*100,0)}%)</span></b></div>`).join('')
+    +`<div class="sp" style="border-top:1px solid #2c3b5e;padding-top:9px"><span style="color:#fff;font-weight:600">Five-year total</span><b>$${nf(tot[6]/1e9,2)}B</b></div>`;
+}
+
+/* ---------- controls ---------- */
+function buildMetricSelect(){
+  const sel=$('#metric');
+  sel.innerHTML=METRICS.map(m=>`<option value="${m.k}">${m.label}</option>`).join('');
+  sel.value=state.metric;
+  sel.onchange=()=>{ state.metric=sel.value; paintMap(); writeUrl(); if(state.county) renderProfile(); };
+  $('#btn-statewide').onclick=()=>select(null);
+}
+
+function buildSearch(){
+  const idx=[];
+  D.counties.forEach(c=>idx.push({label:c.n+' County',key:c.n,county:c.n,tag:'County',sub:''}));
+  Object.entries(D.cities).forEach(([city,cty])=>idx.push({label:city,key:city,county:cty,tag:'City',sub:cty+' County'}));
+  Object.entries(D.zips).forEach(([z,cty])=>idx.push({label:z,key:z,county:cty,tag:'ZIP',sub:cty+' County'}));
+  const q=$('#q'), box=$('#results'); let hi=-1, cur=[];
+  const rank=(it,s)=>{ const l=it.label.toLowerCase();
+    if(l===s) return 0; if(l.startsWith(s)) return 1+(it.tag==='County'?0:it.tag==='City'?.2:.4);
+    if(l.includes(' '+s)) return 3; if(l.includes(s)) return 5; return 99; };
+  function run(){
+    const s=q.value.trim().toLowerCase();
+    if(s.length<2){ box.classList.remove('on'); box.innerHTML=''; return; }
+    cur=idx.map(it=>[rank(it,s),it]).filter(([r])=>r<99).sort((a,b)=>a[0]-b[0]||a[1].label.length-b[1].label.length).slice(0,9).map(([,it])=>it);
+    hi=cur.length?0:-1;
+    box.innerHTML=cur.length?cur.map((it,i)=>
+      `<button data-i="${i}" class="${i===0?'hi':''}"><span><b>${it.label}</b>${it.sub?` <span class="in">${it.sub}</span>`:''}</span><span class="tag">${it.tag}</span></button>`).join('')
+      :'<button disabled style="cursor:default;color:#6b747d">No match — try a county, city, or 5-digit ZIP</button>';
+    box.classList.add('on');
+    $$('button[data-i]',box).forEach(b=>b.onclick=()=>pick(cur[+b.dataset.i]));
+  }
+  function pick(it){ if(!it) return; q.value=it.tag==='County'?it.county+' County':it.label+' — '+it.county+' County';
+    box.classList.remove('on'); select(it.county); }
+  q.oninput=run;
+  q.onfocus=()=>{ if(q.value.trim().length>1) run(); };
+  q.onkeydown=e=>{
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); if(!cur.length) return;
+      hi=(hi+(e.key==='ArrowDown'?1:-1)+cur.length)%cur.length;
+      $$('button[data-i]',box).forEach((b,i)=>b.classList.toggle('hi',i===hi)); }
+    else if(e.key==='Enter'){ e.preventDefault(); pick(cur[hi<0?0:hi]); }
+    else if(e.key==='Escape'){ box.classList.remove('on'); }
+  };
+  document.addEventListener('click',e=>{ if(!e.target.closest('.search-wrap')) box.classList.remove('on'); });
+}
+
+/* ---------- map ---------- */
+let mapPaths=null, scaleFn=null;
+function buildMap(){
+  const feats=topojson.feature(TOPO,TOPO.objects.counties);
+  const W=700;
+  const proj=d3.geoMercator().fitWidth(W,feats);
+  const path=d3.geoPath(proj);
+  const [[x0,y0],[x1,y1]]=path.bounds(feats), pad=6;
+  const svg=d3.create('svg').attr('class','map')
+    .attr('viewBox',`${x0-pad} ${y0-pad} ${x1-x0+pad*2} ${y1-y0+pad*2}`)
+    .attr('role','group').attr('aria-label','Map of Florida counties');
+  mapPaths=svg.selectAll('path').data(feats.features).join('path')
+    .attr('class','county').attr('d',path)
+    .attr('tabindex',0).attr('role','button')
+    .attr('aria-label',d=>d.properties.name+' County')
+    .on('mousemove',(e,d)=>showTip(e,d.properties.name))
+    .on('mouseleave',hideTip)
+    .on('focus',(e,d)=>showTip({clientX:e.target.getBoundingClientRect().left+40,clientY:e.target.getBoundingClientRect().top},d.properties.name))
+    .on('blur',hideTip)
+    .on('click',(e,d)=>select(d.properties.name))
+    .on('keydown',(e,d)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); select(d.properties.name);} });
+  $('#map-holder').innerHTML=''; $('#map-holder').append(svg.node());
+  paintMap();
+}
+function paintMap(){
+  const m=M[state.metric];
+  const vals=D.counties.map(m.get).filter(v=>typeof v==='number');
+  scaleFn=d3.scaleQuantile().domain(vals).range(RAMP);
+  mapPaths.attr('fill',d=>{ const c=byName[d.properties.name]; const v=c?m.get(c):null;
+    return typeof v==='number'?scaleFn(v):'#e6e6e4'; })
+    .classed('sel',d=>d.properties.name===state.county)
+    .classed('cmp',d=>state.compare.includes(d.properties.name));
+  $('#map-title').textContent=m.label;
+  $('#map-sub').textContent=`Statewide: ${swFmt(m.k)}`;
+  const th=scaleFn.quantiles(), lo=d3.min(vals), hi=d3.max(vals);
+  const edges=[lo,...th,hi];
+  $('#legend').innerHTML=`<span class="lbl">Low</span>`+RAMP.map((c,i)=>
+    `<span class="sw"><i style="background:${c}"></i><span>${fmt[m.f](edges[i])}</span></span>`).join('')
+    +`<span class="lbl" style="margin-left:10px">High</span>`;
+}
+function showTip(e,name){
+  const c=byName[name]; if(!c) return; const m=M[state.metric];
+  const t=$('#tip');
+  t.innerHTML=`<b>${name} County</b><div class="v">${fmt[m.f](m.get(c))}</div><div class="r">${m.short} · rank ${RANK[m.k][name]||'—'} of 67 · click for full profile</div>`;
+  t.classList.add('on');
+  const pad=14, w=t.offsetWidth, h=t.offsetHeight;
+  t.style.left=Math.min(e.clientX+pad,innerWidth-w-8)+'px';
+  t.style.top=Math.max(8,e.clientY-h-pad)+'px';
+}
+function hideTip(){ $('#tip').classList.remove('on'); }
+
+/* ---------- url ---------- */
+function readUrl(){
+  const h=new URLSearchParams(location.hash.replace(/^#/,''));
+  const c=h.get('county'); const name=c?D.counties.find(x=>slug(x.n)===slug(c))?.n:null;
+  return {county:name,metric:h.get('metric')};
+}
+function writeUrl(){
+  const p=new URLSearchParams();
+  if(state.county) p.set('county',slug(state.county));
+  if(state.metric!=='a3t') p.set('metric',state.metric);
+  history.replaceState(null,'',location.pathname+(p.toString()?'#'+p:''));
+}
+
+/* ---------- selection ---------- */
+function select(name,quiet){
+  state.county=name&&byName[name]?name:null;
+  if(mapPaths) mapPaths.classed('sel',d=>d.properties.name===state.county);
+  renderProfile(); writeUrl();
+  if(!quiet&&state.county&&innerWidth<1080) $('#profile-card').scrollIntoView?.({behavior:'smooth',block:'start'});
+}
+function toggleCompare(name){
+  const i=state.compare.indexOf(name);
+  if(i>=0) state.compare.splice(i,1);
+  else { if(state.compare.length>=3) state.compare.shift(); state.compare.push(name); }
+  if(mapPaths) mapPaths.classed('cmp',d=>state.compare.includes(d.properties.name));
+  renderProfile();
+}
+
+/* ---------- profile ---------- */
+function rankChip(k,name){
+  const r=RANK[k][name]; if(!r) return '<span class="chip mid">not ranked</span>';
+  const cls=r<=22?'':r<=45?'mid':'low';
+  return `<span class="chip ${cls}">${r}<span style="font-weight:400;opacity:.75"> of 67</span></span>`;
+}
+function tray(){
+  if(!state.compare.length) return '';
+  return `<div class="cmp-tray noprint"><span class="lbl">Compare</span>`+
+    state.compare.map(n=>`<span class="cmp-chip">${n}<button data-cmp="${n}" aria-label="Remove ${n}">×</button></span>`).join('')+
+    (state.compare.length>=2?`<button class="btn" id="cmp-clear" style="margin-left:auto">Clear</button>`:
+      `<span class="count" style="margin-left:auto">Add one more county to compare</span>`)+`</div>`;
+}
+function renderProfile(){
+  const host=$('#profile');
+  if(state.compare.length>=2){ host.innerHTML=tray()+renderCompare(); wire(); return; }
+  if(!state.county){ host.innerHTML=tray()+renderStatewide(); wire(); return; }
+  const c=byName[state.county];
+  const a3=c.a3||[], types={}, entTotal=c.ents.reduce((a,e)=>a+(e[7]||0),0);
+  c.ents.forEach(e=>types[e[0]]=(types[e[0]]||0)+(e[7]||0));
+  const maxT=Math.max(1,...Object.values(types));
+  const cols=D.meta.a3Cols;
+  host.innerHTML=tray()+`
+  <div class="prof-hd">
+    <div class="top">
+      <div>
+        <h3>${c.n} County</h3>
+        <div class="fips">FIPS ${c.fips} · ${c.ents.length} local governments in the Amendment 3 estimate</div>
+      </div>
+      <div class="btns noprint">
+        <button class="btn ${state.compare.includes(c.n)?'on':''}" data-cmp-add="${c.n}">${state.compare.includes(c.n)?'In compare':'Compare'}</button>
+        <button class="btn" id="btn-share">Copy link</button>
+        <button class="btn pri" id="btn-print">Print one-pager</button>
+      </div>
+    </div>
+  </div>
+  <div class="prof-body">
+    <div class="block">
+      <h4>Amendment 3 — projected reduction in local property tax collections</h4>
+      <div class="a3row">
+        <div><div class="a3big">${fmt.millionsM(a3[5])}<small> five-year total</small></div></div>
+        <div class="a3cap">${fmt.millionsM(a3[0])} in the first year, ${fmt.millionsM(a3[4])} by FY 2031-32. Rank ${RANK.a3t[c.n]} of 67 by five-year dollar impact.</div>
+      </div>
+      <div class="fy">${[0,1,2,3,4].map(i=>`<div><div class="y">${cols[i].replace('FY ','FY ')}</div><div class="v">${fmt.millionsM(a3[i])}</div></div>`).join('')}</div>
+      <div class="typegrid">
+        ${Object.entries(types).sort((a,b)=>b[1]-a[1]).map(([t,v])=>`
+          <div class="tg"><span>${t}</span><span class="bar"><i style="width:${(v/maxT*100).toFixed(1)}%"></i></span><span class="v">${cash(v)}</span></div>`).join('')}
+        <div class="tg" style="border-top:1px solid var(--line);padding-top:8px"><span style="font-weight:600">Total, all local governments</span><span></span><span class="v">${cash(entTotal)}</span></div>
+      </div>
+      <details class="ents">
+        <summary>Government-by-government detail (${c.ents.length} entities)</summary>
+        <div class="entwrap"><table>
+          <thead><tr><th>Government</th><th>Type</th>${cols.slice(0,5).map(x=>`<th class="num">${x.replace('FY ','')}</th>`).join('')}<th class="num">5-year total</th></tr></thead>
+          <tbody>${c.ents.slice().sort((a,b)=>(b[7]||0)-(a[7]||0)).map(e=>
+            `<tr><td>${e[1]}</td><td style="text-align:left;color:var(--ink3)">${e[0]==='Board of County Commissioners'?'County':e[0]==='Independent Special District'?'Ind. district':'Municipality'}</td>
+             ${[2,3,4,5,6].map(i=>`<td class="num">${e[i]==null?'—':'$'+nf(e[i],0)}</td>`).join('')}<td class="num" style="font-weight:600">${e[7]==null?'—':'$'+nf(e[7],0)}</td></tr>`).join('')}
+          </tbody></table></div>
+      </details>
+      <p class="foot">${D.notes.a3}<br>${D.notes.a3type}</p>
+    </div>
+
+    <div class="block">
+      <h4>How ${c.n} compares — all 67 counties, rank 1 = highest</h4>
+      ${['millage','pcTotal','pcCounty','pcMuni','pcSchool','pcISD','growth'].map(k=>{
+        const m=M[k], v=m.get(c), sw=STATEWIDE_METRIC[k](D);
+        const diff=(typeof v==='number'&&sw)?(v/sw-1):null;
+        return `<div class="rankrow">
+          <div class="t">${m.label}<i>Statewide ${fmt[m.f](sw)}${diff==null?'':` · ${diff>=0?'+':''}${nf(diff*100,0)}% vs. statewide`}</i></div>
+          <div class="v">${fmt[m.f](v)}</div>
+          ${rankChip(k,c.n)}
+        </div>`; }).join('')}
+      <p class="foot">${D.notes.pcTotal}${c.n==='Brevard'?'<br>'+D.notes.brevard:''}</p>
+    </div>
+
+    <div class="block">
+      <h4>2025 millage rates by government type</h4>
+      ${twoPartTable(D.meta.millCols,c.mill,'mills','Total millage rate')}
+      <p class="foot">${D.notes.mill}</p>
+    </div>
+
+    <div class="block">
+      <h4>2025 taxes levied by government type</h4>
+      ${twoPartTable(D.meta.levCols,c.lev,'dollars','Grand total')}
+      <div class="rankrow" style="border-top:1px solid var(--line2);margin-top:6px">
+        <div class="t">Change in total levies, 2025 over 2024<i>Statewide ${fmt.pct2(D.statewide.lev[14])}</i></div>
+        <div class="v">${fmt.pct2(c.lev?c.lev[14]:null)}</div>
+        ${rankChip('levP',c.n)}
+      </div>
+      <p class="foot">${D.notes.lev}</p>
+    </div>
+  </div>`;
+  wire();
+}
+function twoPartTable(cols,row,mode,totalLabel){
+  if(!row) return '<p class="foot">Not reported.</p>';
+  const f=mode==='mills'?fmt.mills:fmt.dollars;
+  const cw=[0,1,2,3,4,5], lt=[7,8,9,10,11];
+  const r=i=>`<tr><td>${cols[i]}</td><td class="num">${row[i]==null?'—':f(row[i])}</td></tr>`;
+  return `<table>
+    <thead><tr><th>Levy</th><th class="num">${mode==='mills'?'Mills':'Dollars'}</th></tr></thead>
+    <tbody>
+      <tr class="grp"><td colspan="2">County-wide levies</td></tr>
+      ${cw.map(r).join('')}
+      <tr class="sub"><td>${cols[6]}</td><td class="num">${f(row[6])}</td></tr>
+      <tr class="grp"><td colspan="2">Levies less than county-wide</td></tr>
+      ${lt.map(r).join('')}
+      <tr class="sub"><td>${cols[12]}</td><td class="num">${f(row[12])}</td></tr>
+      <tr class="tot"><td>${totalLabel}</td><td class="num">${f(row[13])}</td></tr>
+    </tbody></table>`;
+}
+function renderStatewide(){
+  const s=D.statewide, cols=D.meta.a3Cols, bt=s.byType;
+  const top=D.counties.slice().sort((a,b)=>(b.a3?.[5]||0)-(a.a3?.[5]||0)).slice(0,10);
+  const max=top[0].a3[5];
+  return `
+  <div class="prof-hd"><div class="top"><div>
+    <h3>Statewide</h3><div class="fips">All 67 counties · 548 local governments in the Amendment 3 estimate</div>
+  </div><div class="btns noprint"><button class="btn pri" id="btn-print">Print</button></div></div></div>
+  <div class="prof-body">
+    <div class="block">
+      <h4>Amendment 3 — projected reduction in local collections</h4>
+      <div class="a3row"><div><div class="a3big">${fmt.millionsB(s.a3[5])}<small> five-year total</small></div></div>
+        <div class="a3cap">${fmt.millionsB(s.a3[0])} in FY 2027-28, growing to ${fmt.millionsB(s.a3[4])} in FY 2031-32.</div></div>
+      <div class="fy">${[0,1,2,3,4].map(i=>`<div><div class="y">${cols[i].replace('FY ','')}</div><div class="v">${fmt.millionsB(s.a3[i])}</div></div>`).join('')}</div>
+      <table style="margin-top:16px">
+        <thead><tr><th>Government type</th>${cols.slice(0,5).map(x=>`<th class="num">${x.replace('FY ','')}</th>`).join('')}<th class="num">5-year total</th></tr></thead>
+        <tbody>${bt.map(r=>`<tr class="${r[0]==='Total'?'tot':''}"><td>${r[0]}</td>${[1,2,3,4,5,6].map(i=>`<td class="num">${cash(r[i])}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+      <p class="foot">${D.notes.a3type}</p>
+    </div>
+    <div class="block">
+      <h4>Ten largest county impacts, five-year total</h4>
+      <div class="typegrid">${top.map(c=>`<div class="tg"><span><button class="cty-link" data-goto="${c.n}">${c.n}</button></span>
+        <span class="bar"><i style="width:${(c.a3[5]/max*100).toFixed(1)}%"></i></span><span class="v">${fmt.millionsM(c.a3[5])}</span></div>`).join('')}</div>
+    </div>
+    <div class="block">
+      <h4>Statewide 2025 taxes levied by government type</h4>
+      ${twoPartTable(D.meta.levCols,s.lev,'dollars','Grand total')}
+      <div class="rankrow"><div class="t">Change in total levies, 2025 over 2024</div><div class="v">${fmt.pct2(s.lev[14])}</div><span></span></div>
+      <p class="foot">${D.notes.lev}</p>
+    </div>
+    <div class="block">
+      <h4>Statewide reference values</h4>
+      ${['millage','pcTotal','pcCounty','pcMuni','pcSchool','pcISD','growth'].map(k=>
+        `<div class="rankrow"><div class="t">${M[k].label}</div><div class="v">${fmt[M[k].f](STATEWIDE_METRIC[k](D))}</div><span></span></div>`).join('')}
+      <p class="foot">Select a county on the map or search above to see its figures, ranks, and Amendment 3 estimate.</p>
+    </div>
+  </div>`;
+}
+function renderCompare(){
+  const list=state.compare.filter(n=>byName[n]);
+  const rows=[
+    ['Amendment 3, 5-year total','a3t'],['Amendment 3, FY 2027-28','a31'],
+    ['Total taxes levied, 2025','levT'],['Change vs. 2024','levP'],
+    ['Average total millage rate','millage'],['Per capita, all levies','pcTotal'],
+    ['Per capita, county government','pcCounty'],['Per capita, municipal','pcMuni'],
+    ['Per capita, school district','pcSchool'],['Per capita, ind. special districts','pcISD'],
+    ['10-year growth above inflation & population','growth']
+  ];
+  return `<div class="prof-hd"><div class="top"><div><h3>${list.join(' vs. ')}</h3>
+    <div class="fips">Side-by-side, with each county&rsquo;s rank among all 67</div></div>
+    <div class="btns noprint"><button class="btn pri" id="btn-print">Print</button></div></div></div>
+  <div class="prof-body"><div class="block">
+    <table>
+      <thead><tr><th>Measure</th>${list.map(n=>`<th class="num">${n}</th>`).join('')}<th class="num">Statewide</th></tr></thead>
+      <tbody>
+        ${rows.map(([lbl,k])=>`<tr><td>${lbl}</td>${list.map(n=>{
+          const v=M[k].get(byName[n]);
+          return `<td class="num">${fmt[M[k].f](v)}<div style="font:400 11px/1.2 'Public Sans';color:var(--ink3);margin-top:3px">rank ${RANK[k][n]||'—'}</div></td>`;
+        }).join('')}<td class="num" style="color:var(--ink3)">${swFmt(k)}</td></tr>`).join('')}
+        <tr><td>Local governments in the A3 estimate</td>${list.map(n=>`<td class="num">${byName[n].ents.length}</td>`).join('')}<td class="num" style="color:var(--ink3)">548</td></tr>
+      </tbody>
+    </table>
+    <p class="foot">Rank 1 is the highest value of the 67 counties for every measure. ${D.notes.a3}</p>
+  </div></div>`;
+}
+function wire(){
+  const p=$('#profile');
+  $$('[data-cmp]',p).forEach(b=>b.onclick=()=>toggleCompare(b.dataset.cmp));
+  $$('[data-cmp-add]',p).forEach(b=>b.onclick=()=>toggleCompare(b.dataset.cmpAdd));
+  $$('[data-goto]',p).forEach(b=>b.onclick=()=>select(b.dataset.goto));
+  const clear=$('#cmp-clear',p); if(clear) clear.onclick=()=>{ state.compare=[]; if(mapPaths) mapPaths.classed('cmp',false); renderProfile(); };
+  const pr=$('#btn-print',p); if(pr) pr.onclick=()=>window.print();
+  const sh=$('#btn-share',p); if(sh) sh.onclick=async()=>{
+    try{ await navigator.clipboard.writeText(location.href); sh.textContent='Link copied'; setTimeout(()=>sh.textContent='Copy link',1600); }
+    catch(e){ sh.textContent=location.href; }
+  };
+}
+
+/* ---------- data tables ---------- */
+const TABS=[
+  {k:'a3',   label:'Amendment 3 by county'},
+  {k:'a3g',  label:'Amendment 3 by government'},
+  {k:'mill', label:'Millage rates 2025'},
+  {k:'lev',  label:'Taxes levied 2025'},
+  {k:'rank', label:'County rankings'}
+];
+let sortState={}, filterText='';
+function buildTabs(){
+  $('#tabs').innerHTML=TABS.map(t=>`<button class="tab ${t.k===state.tab?'on':''}" data-tab="${t.k}">${t.label}</button>`).join('');
+  $$('#tabs .tab').forEach(b=>b.onclick=()=>{ state.tab=b.dataset.tab; filterText=''; $('#tfilter').value=''; buildTabs(); });
+  $('#filterbar').style.display=state.tab==='a3g'?'flex':'none';
+  $('#tfilter').oninput=e=>{ filterText=e.target.value.trim().toLowerCase(); renderTable(); };
+  renderTable();
+}
+function tableSpec(){
+  const cols=D.meta;
+  if(state.tab==='a3') return {
+    note:D.notes.a3+' Figures in millions of dollars.',
+    head:['County',...cols.a3Cols],
+    rows:D.counties.map(c=>[{t:c.n,link:1},...(c.a3||[]).map(v=>({n:v,f:'millionsM'}))]),
+    state:['Statewide total',...D.statewide.a3.map(v=>({n:v,f:'millionsB'}))]
+  };
+  if(state.tab==='a3g'){
+    const rows=[];
+    D.counties.forEach(c=>c.ents.forEach(e=>rows.push([{t:c.n,link:1},{t:e[1]},{t:e[0]},...[2,3,4,5,6,7].map(i=>({n:e[i],f:'dollars'}))])));
+    return {note:D.notes.a3type+' Figures in whole dollars.',
+      head:['County','Government','Type',...cols.a3Cols],rows,
+      state:['Statewide',{t:'All local governments'},{t:'All types'},...(()=>{const T=D.statewide.byType.find(r=>r[0]==='Total');return [1,2,3,4,5,6].map(i=>({n:T[i],f:'dollars'}));})()]};
+  }
+  if(state.tab==='mill') return {
+    note:D.notes.mill+' Columns 1–7 are county-wide levies; columns 8–13 are levies less than county-wide.',
+    head:['County',...cols.millCols],
+    rows:D.counties.map(c=>[{t:c.n,link:1},...(c.mill||[]).map(v=>({n:v,f:'mills'}))]),
+    state:null
+  };
+  if(state.tab==='lev') return {
+    note:D.notes.lev+' Columns 1–7 are county-wide levies; columns 8–13 are levies less than county-wide.',
+    head:['County',...cols.levCols],
+    rows:D.counties.map(c=>[{t:c.n,link:1},...(c.lev||[]).map((v,i)=>({n:v,f:i===14?'pct2':'dollars'}))]),
+    state:['Statewide',...D.statewide.lev.map((v,i)=>({n:v,f:i===14?'pct2':'dollars'}))]
+  };
+  const keys=['millage','pcTotal','pcCounty','pcMuni','pcSchool','pcISD','growth','levT','levP','a3t'];
+  return {
+    note:'Rank 1 is the highest value among the 67 counties for each measure. '+D.notes.pcTotal,
+    head:['County',...keys.map(k=>M[k].short+' (rank)')],
+    rows:D.counties.map(c=>[{t:c.n,link:1},...keys.map(k=>({n:M[k].get(c),f:M[k].f,rank:RANK[k][c.n]}))]),
+    state:['Statewide',...keys.map(k=>({t:swFmt(k),num:1}))]
+  };
+}
+function renderTable(){
+  const spec=tableSpec(), key=state.tab;
+  let rows=spec.rows;
+  if(key==='a3g'&&filterText) rows=rows.filter(r=>(r[0].t+' '+r[1].t+' '+r[2].t).toLowerCase().includes(filterText));
+  const s=sortState[key];
+  if(s){ const i=s.i, dir=s.dir;
+    rows=rows.slice().sort((a,b)=>{ const av=a[i].n??a[i].t, bv=b[i].n??b[i].t;
+      if(typeof av==='number'&&typeof bv==='number') return dir*(av-bv);
+      if(av==null) return 1; if(bv==null) return -1;
+      return dir*String(av).localeCompare(String(bv)); }); }
+  const cell=c=>{
+    if(c.link) return `<td><button class="cty-link" data-goto="${c.t}">${c.t}</button></td>`;
+    if(c.t!==undefined) return `<td class="${c.num?'num':''}" style="text-align:${c.num?'right':'left'}">${c.t}</td>`;
+    return `<td class="num">${fmt[c.f](c.n)}${c.rank?`<span style="color:var(--ink3);font-weight:400"> (${c.rank})</span>`:''}</td>`;
+  };
+  $('#tablewrap').innerHTML=`<table><thead><tr>${spec.head.map((h,i)=>
+    `<th class="${i?'num':''} ${s&&s.i===i?(s.dir>0?'asc':'desc'):''}" data-i="${i}">${h}</th>`).join('')}</tr></thead>
+    <tbody>${spec.state?`<tr class="state">${spec.state.map(c=>typeof c==='string'?`<td>${c}</td>`:cell(c)).join('')}</tr>`:''}
+    ${rows.map(r=>`<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table>`;
+  $('#tblnote').textContent=spec.note;
+  $('#tcount').textContent=key==='a3g'?`${rows.length.toLocaleString()} of ${spec.rows.length.toLocaleString()} governments`:'';
+  $$('#tablewrap thead th').forEach(th=>th.onclick=()=>{
+    const i=+th.dataset.i, cur=sortState[key];
+    sortState[key]=cur&&cur.i===i?{i,dir:-cur.dir}:{i,dir:i===0?1:-1};
+    renderTable();
+  });
+  $$('#tablewrap [data-goto]').forEach(b=>b.onclick=()=>{ select(b.dataset.goto); $('#finder').scrollIntoView({behavior:'smooth',block:'start'}); });
+}
+addEventListener('hashchange',()=>{ const u=readUrl(); if(u.county!==state.county) select(u.county,true); });
+</script>
+</body>
+</html>
